@@ -10,18 +10,26 @@ namespace Api.Tests;
 public class ApiWebApplicationFactory : WebApplicationFactory<Program>, IAsyncDisposable
 {
     private readonly string _dbPath = $"test-{Guid.NewGuid():N}.db";
+    private readonly string _environmentName;
 
-    public ApiWebApplicationFactory()
+    public ApiWebApplicationFactory(string environmentName = "Testing")
     {
-        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Testing");
+        _environmentName = environmentName;
+        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", environmentName);
         Environment.SetEnvironmentVariable("TESTING_CONNECTION_STRING", $"DataSource={_dbPath}");
         Environment.SetEnvironmentVariable("ASPNETCORE_BOOTSTRAP__TOKEN", "bootstrap-token-123");
         Environment.SetEnvironmentVariable("ASPNETCORE_CORS__ALLOWEDORIGINS", "http://localhost:3000");
+        // appsettings.json (el que se carga fuera de Development y Testing) no tiene
+        // seccion Jwt, asi que estos valores por variable de entorno hacen que la app
+        // levante en cualquier environment. Son los mismos de appsettings.Testing.json.
+        Environment.SetEnvironmentVariable("ASPNETCORE_Jwt__Issuer", "AJNPortfolio");
+        Environment.SetEnvironmentVariable("ASPNETCORE_Jwt__Audience", "AJNPortfolioAdmin");
+        Environment.SetEnvironmentVariable("ASPNETCORE_Jwt__Secret", "EstaEsUnaClaveSuperSecretaDeAlMenos32CaracteresParaQueElJWTNoExplote!");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(_environmentName);
 
         builder.ConfigureServices(services =>
         {

@@ -3,6 +3,7 @@ using Api.Common;
 using Api.Endpoints;
 using Infrastructure.Authentication;
 using Infrastructure.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -110,6 +111,19 @@ builder.Services.AddCors(options =>
 builder.Services.AddAuthorization(opts =>
     opts.AddPolicy("AdminOnly", p => p.RequireRole("Admin")));
 
+// Render termina el TLS en su load balancer y le reenvia la peticion al contenedor por
+// http plano (ASPNETCORE_URLS=http://+:8080). Sin esto, Request.Scheme queda "http" y
+// Request.IsHttps en false, asi que la cookie de sesion sale sin Secure aunque el browser
+// este en https. El edge no viene de loopback, asi que hay que limpiar las direcciones
+// conocidas: por default el middleware solo confia en 127.0.0.0/8 y ::1, e ignora
+// cualquier X-Forwarded-Proto que venga de otra IP.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
 //Migracion automatica de la base de datos.
@@ -127,6 +141,8 @@ if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
 
 app.UseExceptionHandler("");
 app.UseStatusCodePages();
+
+app.UseForwardedHeaders();
 
 app.UseHttpsRedirection();
 
