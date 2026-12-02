@@ -12,13 +12,15 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>, IAsyncDi
     private readonly string _dbPath = $"test-{Guid.NewGuid():N}.db";
     private readonly string _environmentName;
 
-    public ApiWebApplicationFactory(string environmentName = "Testing")
+    public ApiWebApplicationFactory(string environmentName = "Testing", string corsOrigins = "http://localhost:3000")
     {
         _environmentName = environmentName;
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", environmentName);
         Environment.SetEnvironmentVariable("TESTING_CONNECTION_STRING", $"DataSource={_dbPath}");
         Environment.SetEnvironmentVariable("ASPNETCORE_BOOTSTRAP__TOKEN", "bootstrap-token-123");
-        Environment.SetEnvironmentVariable("ASPNETCORE_CORS__ALLOWEDORIGINS", "http://localhost:3000");
+        // "," se parte en dos vacios y RemoveEmptyEntries los saca: el resultado es una
+        // lista de origins vacia, que es el caso que hay que poder probar.
+        Environment.SetEnvironmentVariable("ASPNETCORE_CORS__ALLOWEDORIGINS", corsOrigins);
         // appsettings.json (el que se carga fuera de Development y Testing) no tiene
         // seccion Jwt, asi que estos valores por variable de entorno hacen que la app
         // levante en cualquier environment. Son los mismos de appsettings.Testing.json.
