@@ -12,6 +12,7 @@ public class FakeUserRepository : IUserRepository
 
     public int GetByEmailCallCount { get; private set; }
     public int ExistsByEmailCallCount { get; private set; }
+    public int ExistsAnyCallCount { get; private set; }
     public int AddCallCount { get; private set; }
     public int CheckPasswordCallCount { get; private set; }
 
@@ -32,11 +33,20 @@ public class FakeUserRepository : IUserRepository
         return Task.FromResult(_users.Any(u => u.Email == email));
     }
 
+    public Task<bool> ExistsAnyAsync(CancellationToken ct = default)
+    {
+        ExistsAnyCallCount++;
+        return Task.FromResult(_users.Any());
+    }
+
     public Task<Result> AddAsync(ApplicationUser applicationUser, string password, CancellationToken ct = default)
     {
         AddCallCount++;
         if (AddShouldFail)
-            return Task.FromResult(Result.Failure(new Error("EmailAlreadyExists", "Simulated failure.")));
+            // El repositorio real aplana todos los errores de Identity en este codigo.
+            // El unico que le queda al cliente es el de una contrasena que no cumple
+            // la politica: el email duplicado se rechaza antes, en el handler.
+            return Task.FromResult(Result.Failure(new Error("IdentityError", "Simulated failure.")));
         _users.Add(applicationUser);
         return Task.FromResult(Result.Success());
     }

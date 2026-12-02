@@ -31,6 +31,9 @@ public class UserRepository : IUserRepository
         return await _db.Users.AnyAsync(u => u.NormalizedEmail == normalized, ct);
     }
 
+    public Task<bool> ExistsAnyAsync(CancellationToken ct = default)
+        => _db.Users.AnyAsync(ct);
+
     public async Task<Result> AddAsync(ApplicationUser applicationUser, string password, CancellationToken ct = default)
     {
         var identityResult = await _userManager.CreateAsync(applicationUser, password);

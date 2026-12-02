@@ -34,6 +34,10 @@ public static class DependencyInjection
                 options.Password.RequireNonAlphanumeric = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireLowercase = false;
+                // El handler de register usa el email como UserName. Sin esta opcion,
+                // Identity reporta el duplicado como "Username 'x@y.com' is already
+                // taken", que miente sobre que campo fallo.
+                options.User.RequireUniqueEmail = true;
             })
             .AddEntityFrameworkStores<AppDbContext>();
 

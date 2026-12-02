@@ -47,6 +47,7 @@ The backend uses **HTTP-only cookie authentication** (`auth_token`).
 3. **Session Expiry Handling**: When a session expires or is missing, admin requests return `401 Unauthorized`. The frontend must implement an HTTP response interceptor to redirect the user to `/admin/login`.
 4. **Logout**: Call `POST /admin/auth/logout` with `credentials: "include"` to clear the server cookie.
 5. **Cross-origin calls require `Cors:AllowedOrigins`**: the session cookie needs `Access-Control-Allow-Credentials`, and that requires explicit origins. The backend registers its CORS policy only when `Cors:AllowedOrigins` lists the frontend origin; with the setting empty the API is same-origin only, and a cross-origin call is rejected by the browser without a readable error. The policy allows the `X-Bootstrap-Token` header (needed by `POST /admin/auth/register`) and exposes `Location` (the `201 Created` of the admin create endpoints).
+6. **`POST /admin/auth/register` is single-use**: the `X-Bootstrap-Token` header provisions the first admin and stops working once one exists. A repeated call answers `409`, either `Auth.EmailAlreadyExists` (same email) or `Auth.BootstrapAlreadyUsed` (a different email, but the admin already exists).
 
 ### 2.3 Slug Immutability (Critical Contract Detail)
 
@@ -110,6 +111,7 @@ export function parseValidationErrors(detail?: string): Record<string, string> {
 | `403` | `Forbidden` | Authenticated user lacks `Admin` role. Show permission error. |
 | `404` | `ProjectNotFound` / `ContributionNotFound` | Render 404 view or route back to catalog. |
 | `409` | `Auth.EmailAlreadyExists` | Show email error: "Email is already registered". |
+| `409` | `Auth.BootstrapAlreadyUsed` | The bootstrap token is single-use: it stops working once the first admin exists. |
 
 ### 2.6 Pagination
 
