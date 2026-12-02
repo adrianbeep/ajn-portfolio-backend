@@ -88,25 +88,23 @@ builder.Services.AddEndpointsApiExplorer();
 
 var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
 
-builder.Services.AddCors(options =>
+// La politica se registra solo si hay origenes. AllowCredentials, que la cookie de
+// sesion necesita, exige un origen concreto: "AllowAnyOrigin" + credenciales es una
+// combinacion que CORS rechaza, y "AllowAnyOrigin" sin credenciales hace que el browser
+// descarte la cookie y toda llamada admin falle sin error visible. Sin origins, la API
+// queda solo para same-origin.
+if (allowedOrigins.Length > 0)
 {
-    options.AddPolicy("AllowFrontend", policy =>
+    builder.Services.AddCors(options =>
     {
-        if (allowedOrigins.Length > 0)
-        {
-            policy.WithOrigins(allowedOrigins)
-                  .AllowCredentials()
-                  .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                  .WithHeaders("Content-Type", "Authorization");
-        }
-        else
-        {
-            policy.AllowAnyOrigin()
-                  .AllowAnyMethod()
-                  .AllowAnyHeader();
-        }
+        options.AddPolicy("AllowFrontend", policy => policy
+            .WithOrigins(allowedOrigins)
+            .AllowCredentials()
+            .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+            .WithHeaders("Content-Type", "Authorization", "X-Bootstrap-Token")
+            .WithExposedHeaders("Location"));
     });
-});
+}
 
 builder.Services.AddAuthorization(opts =>
     opts.AddPolicy("AdminOnly", p => p.RequireRole("Admin")));
@@ -125,6 +123,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+
+if (allowedOrigins.Length == 0)
+{
+    app.Logger.LogInformation(
+        "Cors:AllowedOrigins esta vacio: la API responde solo a same-origin. Si el frontend " +
+        "la llama desde otro origen, setear Cors:AllowedOrigins con ese origen (separado por " +
+        "comas si hay varios).");
+}
 
 //Migracion automatica de la base de datos.
 //Se activa con Database:AutoMigrate (por defecto false para no cambiar el comportamiento local).
@@ -146,7 +152,10 @@ app.UseForwardedHeaders();
 
 app.UseHttpsRedirection();
 
-app.UseCors("AllowFrontend");
+if (allowedOrigins.Length > 0)
+{
+    app.UseCors("AllowFrontend");
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

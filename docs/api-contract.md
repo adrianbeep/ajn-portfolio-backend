@@ -46,6 +46,7 @@ The backend uses **HTTP-only cookie authentication** (`auth_token`).
 2. **Never attempt to read the JWT token in JavaScript**: The cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` (over HTTPS).
 3. **Session Expiry Handling**: When a session expires or is missing, admin requests return `401 Unauthorized`. The frontend must implement an HTTP response interceptor to redirect the user to `/admin/login`.
 4. **Logout**: Call `POST /admin/auth/logout` with `credentials: "include"` to clear the server cookie.
+5. **Cross-origin calls require `Cors:AllowedOrigins`**: the session cookie needs `Access-Control-Allow-Credentials`, and that requires explicit origins. The backend registers its CORS policy only when `Cors:AllowedOrigins` lists the frontend origin; with the setting empty the API is same-origin only, and a cross-origin call is rejected by the browser without a readable error. The policy allows the `X-Bootstrap-Token` header (needed by `POST /admin/auth/register`) and exposes `Location` (the `201 Created` of the admin create endpoints).
 
 ### 2.3 Slug Immutability (Critical Contract Detail)
 
