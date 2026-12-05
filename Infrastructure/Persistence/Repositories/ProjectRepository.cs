@@ -24,6 +24,16 @@ public class ProjectRepository : IProjectRepository
         return await _db.Projects.FirstOrDefaultAsync(p => p.Slug == slug, ct);
     }
 
+    public async Task<bool> ExistsBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        // IgnoreQueryFilters: el filtro global esconde los soft-deleted, pero el
+        // indice unico de la base los cubre. Si el check no los ve, el slug de
+        // un project borrado pareceria libre y el insert reventaria con un 500.
+        return await _db.Projects
+            .IgnoreQueryFilters()
+            .AnyAsync(p => p.Slug == slug, ct);
+    }
+
     public async Task<IReadOnlyList<Project>> GetAllNotDeletedAsync(CancellationToken ct = default)
     {
         return await _db.Projects

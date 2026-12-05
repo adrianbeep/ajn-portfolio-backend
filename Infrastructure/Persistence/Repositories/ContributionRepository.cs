@@ -24,6 +24,17 @@ public class ContributionRepository : IContributionRepository
         return await _db.Contributions.FirstOrDefaultAsync(c => c.Slug == slug, ct);
     }
 
+    public async Task<bool> ExistsBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        // IgnoreQueryFilters: el filtro global esconde los soft-deleted, pero el
+        // indice unico de la base los cubre. Si el check no los ve, el slug de
+        // una contribution borrada pareceria libre y el insert reventaria con
+        // un 500.
+        return await _db.Contributions
+            .IgnoreQueryFilters()
+            .AnyAsync(c => c.Slug == slug, ct);
+    }
+
     public async Task<IReadOnlyList<Contribution>> GetAllNotDeletedAsync(CancellationToken ct = default)
     {
         return await _db.Contributions
