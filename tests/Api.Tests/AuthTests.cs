@@ -139,4 +139,36 @@ public class AuthTests
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ReadTitleAsync(response)).Should().Be("Auth.BootstrapAlreadyUsed");
     }
+
+    [Test]
+    public async Task Login_ResponseDoesNotContainTheToken()
+    {
+        var email = $"notoken{Guid.NewGuid():N}@test.com";
+        (await RegisterAsync(email)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await _client.PostAsJsonAsync("/admin/auth/login", new { Email = email, Password = "Password123!" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().NotContain("token");
+        body.Should().NotContain("eyJ");
+
+        // Y la cookie sigue ahi, que es la unica via por la que viaja el token.
+        response.Headers.Contains("Set-Cookie").Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Register_ResponseDoesNotContainTheToken()
+    {
+        var email = $"notokenreg{Guid.NewGuid():N}@test.com";
+
+        var response = await RegisterAsync(email);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().NotContain("token");
+        body.Should().NotContain("eyJ");
+    }
 }

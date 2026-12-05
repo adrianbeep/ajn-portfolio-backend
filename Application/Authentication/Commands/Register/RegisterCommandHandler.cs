@@ -7,7 +7,7 @@ using MediatR;
 
 namespace Application.Authentication.Commands.Register;
 
-public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<AuthResponse>>
+public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<AuthSession>>
 {
     private readonly IUserRepository _repository;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
@@ -20,7 +20,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<Au
         _jwtTokenGenerator = jwtTokenGenerator;
     }
 
-    public async Task<Result<AuthResponse>> Handle(
+    public async Task<Result<AuthSession>> Handle(
         RegisterCommand command,
         CancellationToken ct = default)
     {
@@ -29,7 +29,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<Au
         // admin puede mostrar ("ese email ya esta registrado").
         if (await _repository.ExistsByEmailAsync(command.Email, ct))
         {
-            return Result<AuthResponse>.Failure(
+            return Result<AuthSession>.Failure(
                 new Error("Auth.EmailAlreadyExists", $"Email '{command.Email}' is already registered."));
         }
 
@@ -38,7 +38,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<Au
         // consulta al repositorio ES el estado.
         if (await _repository.ExistsAnyAsync(ct))
         {
-            return Result<AuthResponse>.Failure(
+            return Result<AuthSession>.Failure(
                 new Error("Auth.BootstrapAlreadyUsed",
                     "The bootstrap token has already been used to create the first admin."));
         }
@@ -48,14 +48,14 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<Au
         var userResult = await _repository.AddAsync(user, command.Password, ct);
 
         if (!userResult.IsSuccess)
-            return Result<AuthResponse>.Failure(userResult.Error);
+            return Result<AuthSession>.Failure(userResult.Error);
 
         var roleResult = await _repository.AddToRoleAsync(user, "Admin", ct);
         if (!roleResult.IsSuccess)
-            return Result<AuthResponse>.Failure(roleResult.Error);
+            return Result<AuthSession>.Failure(roleResult.Error);
 
         var token = _jwtTokenGenerator.GenerateToken(user, ct);
 
-        return Result<AuthResponse>.Success(new AuthResponse(token.Token, token.ExpiresAt));
+        return Result<AuthSession>.Success(new AuthSession(token.Token, token.ExpiresAt));
     }
 }

@@ -314,11 +314,13 @@ Content-Type: application/json
 #### Success Response (200 OK)
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsIn...",
   "expiresAt": "2026-11-16T04:39:00Z"
 }
 ```
 *Action*: Redirect immediately to `/admin/projects`.
+
+> [!NOTE]
+> The response does **not** contain the JWT. It travels only in the `auth_token` HTTP-only cookie, so it is not readable from JavaScript.
 
 #### Error Responses
 - `401 Unauthorized` with `title: "Auth.InvalidCredentials"`: Show inline message: *"Invalid email or password."*
@@ -710,7 +712,6 @@ export interface RegisterRequest {
 }
 
 export interface AuthResponse {
-  token: string;
   expiresAt: ISODateTime;
 }
 
