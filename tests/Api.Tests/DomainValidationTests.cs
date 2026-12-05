@@ -59,9 +59,9 @@ public class DomainValidationTests
     [Test]
     public async Task PostProject_WithTooManyTechnologies_Returns400WithTheDomainMessage()
     {
-        var token = await AuthenticateAsync(_client);
+        await AuthenticateAsync(_client);
 
-        var response = await PostProjectAsync(_client, token, TooManyTechnologies);
+        var response = await PostProjectAsync(_client, TooManyTechnologies);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -80,9 +80,9 @@ public class DomainValidationTests
         // Antes de la red de seguridad este caso devolvia un 500 pelado: sin
         // cuerpo y sin tipo de contenido, porque el ProblemDetailsService
         // respeta el header Accept y con "text/html" no escribe nada.
-        var token = await AuthenticateAsync(_client);
+        await AuthenticateAsync(_client);
 
-        var response = await PostProjectAsync(_client, token, TooManyTechnologies, "text/html");
+        var response = await PostProjectAsync(_client, TooManyTechnologies, "text/html");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -101,16 +101,16 @@ public class DomainValidationTests
         // Camino normal: el validador real rechaza antes de llegar al dominio.
         await using var normalFactory = new ApiWebApplicationFactory();
         using var normalClient = normalFactory.CreateClient();
-        var normalToken = await AuthenticateAsync(normalClient);
+        await AuthenticateAsync(normalClient);
 
-        var normal = await PostProjectAsync(normalClient, normalToken, TooManyTechnologies);
+        var normal = await PostProjectAsync(normalClient, TooManyTechnologies);
 
         normal.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         // Camino de excepcion: el validador deja pasar el dato y lo rechaza el
         // dominio. Los dos caminos tienen que decir exactamente lo mismo.
-        var driftedToken = await AuthenticateAsync(_client);
-        var drifted = await PostProjectAsync(_client, driftedToken, TooManyTechnologies);
+        await AuthenticateAsync(_client);
+        var drifted = await PostProjectAsync(_client, TooManyTechnologies);
 
         drifted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
@@ -163,9 +163,10 @@ public class DomainValidationTests
         context.Response.ContentType.Should().BeNull();
     }
 
-    // Registra un admin con el token de bootstrap, inicia sesion y devuelve el
-    // JWT para mandarlo como "Authorization: Bearer ...".
-    private static async Task<string> AuthenticateAsync(HttpClient client)
+    // Registra un admin con el token de bootstrap e inicia sesion. La cookie
+    // auth_token queda en el contenedor del HttpClient, asi que las peticiones
+    // siguientes se autentican solas, igual que en el browser.
+    private static async Task AuthenticateAsync(HttpClient client)
     {
         var email = $"admin{Guid.NewGuid()}@test.com";
 
@@ -181,16 +182,10 @@ public class DomainValidationTests
             new { Email = email, Password = Password });
 
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var loginBody = await loginResponse.Content.ReadAsStringAsync();
-        using var document = JsonDocument.Parse(loginBody);
-
-        return document.RootElement.GetProperty("token").GetString()!;
     }
 
     private static async Task<HttpResponseMessage> PostProjectAsync(
         HttpClient client,
-        string token,
         string[] technologies,
         string? accept = null)
     {
@@ -208,7 +203,6 @@ public class DomainValidationTests
         {
             Content = JsonContent.Create(payload)
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         if (accept is not null)
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));

@@ -95,16 +95,16 @@ public class ProblemDetailsContractTests
         // Camino normal: el validador real rechaza antes de llegar al dominio.
         await using var normalFactory = new ApiWebApplicationFactory();
         using var normalClient = normalFactory.CreateClient();
-        var normalToken = await AuthenticateAsync(normalClient);
+        await AuthenticateAsync(normalClient);
 
         // Camino de excepcion: el validador deja pasar el dato y lo rechaza el
         // dominio. Los dos caminos tienen que decir exactamente lo mismo.
         await using var driftedFactory = new DriftedValidatorFactory();
         using var driftedClient = driftedFactory.CreateClient();
-        var driftedToken = await AuthenticateAsync(driftedClient);
+        await AuthenticateAsync(driftedClient);
 
-        var normal = await PostProjectAsync(normalClient, normalToken, TooManyTechnologies);
-        var drifted = await PostProjectAsync(driftedClient, driftedToken, TooManyTechnologies);
+        var normal = await PostProjectAsync(normalClient, TooManyTechnologies);
+        var drifted = await PostProjectAsync(driftedClient, TooManyTechnologies);
 
         normal.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         drifted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -124,10 +124,10 @@ public class ProblemDetailsContractTests
     {
         await using var factory = new ThrowingValidatorFactory();
         using var client = factory.CreateClient();
-        var token = await AuthenticateAsync(client);
+        await AuthenticateAsync(client);
 
-        var plain = await PostProjectAsync(client, token, ["Astro"], accept: null);
-        var html = await PostProjectAsync(client, token, ["Astro"], accept: "text/html");
+        var plain = await PostProjectAsync(client, ["Astro"], accept: null);
+        var html = await PostProjectAsync(client, ["Astro"], accept: "text/html");
 
         plain.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         html.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
@@ -230,9 +230,10 @@ public class ProblemDetailsContractTests
     private static List<string> ReadPropertyNames(JsonElement problem) =>
         problem.EnumerateObject().Select(p => p.Name).ToList();
 
-    // Registra un admin con el token de bootstrap, inicia sesion y devuelve el
-    // JWT para mandarlo como "Authorization: Bearer ...".
-    private static async Task<string> AuthenticateAsync(HttpClient client)
+    // Registra un admin con el token de bootstrap e inicia sesion. La cookie
+    // auth_token queda en el contenedor del HttpClient, asi que las peticiones
+    // siguientes se autentican solas, igual que en el browser.
+    private static async Task AuthenticateAsync(HttpClient client)
     {
         var email = $"admin{Guid.NewGuid()}@test.com";
 
@@ -249,15 +250,10 @@ public class ProblemDetailsContractTests
 
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var loginBody = await loginResponse.Content.ReadAsStringAsync();
-        using var document = JsonDocument.Parse(loginBody);
-
-        return document.RootElement.GetProperty("token").GetString()!;
     }
 
     private static async Task<HttpResponseMessage> PostProjectAsync(
         HttpClient client,
-        string token,
         string[] technologies,
         string? accept = null)
     {
@@ -275,7 +271,6 @@ public class ProblemDetailsContractTests
         {
             Content = JsonContent.Create(payload)
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         if (accept is not null)
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));

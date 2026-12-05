@@ -64,14 +64,26 @@ builder.Services.AddAuthentication(options =>
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Task.CompletedTask;
             },
-            OnChallenge = context =>
+            OnChallenge = async context =>
             {
                 // Belt-and-suspenders: even though JwtBearer never redirects by
-                // default, force a clean 401 (no Location header, no ProblemDetails)
-                // so a frontend probe can never bounce to /Account/Login again.
+                // default, force a clean 401 (no Location header) so a frontend
+                // probe can never bounce to /Account/Login again.
+                //
+                // El cuerpo lo escribe la API y no el ProblemDetailsService del
+                // framework: el del framework respeta el header Accept, asi que
+                // con "Accept: text/html" escribia text/plain en vez de
+                // application/problem+json. El title es un codigo de la familia
+                // Auth.* para que el cliente distinga "no hay sesion" de
+                // cualquier otro 401.
                 context.HandleResponse();
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                return Task.CompletedTask;
+
+                await ProblemDetailsResponse.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status401Unauthorized,
+                    "Auth.Unauthenticated",
+                    detail: null,
+                    context.HttpContext.RequestAborted);
             }
         };
     });
