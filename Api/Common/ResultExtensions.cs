@@ -32,9 +32,9 @@ public static class ResultExtensions
             "Unauthorized" => StatusCodes.Status401Unauthorized,
             "Forbidden" => StatusCodes.Status403Forbidden,
             "Auth.InvalidCredentials" => StatusCodes.Status401Unauthorized,
-            "Auth.BootstrapAlreadyUsed" => StatusCodes.Status409Conflict,
-            "Auth.EmailAlreadyExists" => StatusCodes.Status409Conflict,
 
+            string code when code.Contains("AlreadyExists") => StatusCodes.Status409Conflict,
+            string code when code.Contains("AlreadyUsed") => StatusCodes.Status409Conflict,
             string code when code.Contains("NotFound") => StatusCodes.Status404NotFound,
             string code when code.Contains("Validation") => StatusCodes.Status400BadRequest,
 

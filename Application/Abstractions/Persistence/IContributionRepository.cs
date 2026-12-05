@@ -9,6 +9,11 @@ public interface IContributionRepository
 
     Task<Contribution?> GetBySlugAsync(string slug, CancellationToken ct = default);
 
+    // Si el slug esta tomado. Incluye las filas soft-deleted: el indice
+    // unico de la base las cubre, asi que el slug de una contribution borrada
+    // sigue ocupado.
+    Task<bool> ExistsBySlugAsync(string slug, CancellationToken ct = default);
+
     Task<IReadOnlyList<Contribution>> GetAllNotDeletedAsync(CancellationToken ct = default);
 
     Task<IReadOnlyList<Contribution>> GetPagedNotDeletedAsync(int page, int pageSize, CancellationToken ct = default);

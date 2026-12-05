@@ -1,4 +1,4 @@
-﻿using Application.Abstractions.Common;
+using Application.Abstractions.Common;
 using Domain.Entities;
 
 namespace Application.Abstractions.Persistence
@@ -8,6 +8,11 @@ namespace Application.Abstractions.Persistence
         Task<Project?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
         Task<Project?> GetBySlugAsync(string slug, CancellationToken ct = default);
+
+        // Si el slug esta tomado. Incluye las filas soft-deleted: el indice
+        // unico de la base las cubre, asi que el slug de un project borrado
+        // sigue ocupado.
+        Task<bool> ExistsBySlugAsync(string slug, CancellationToken ct = default);
 
         Task<IReadOnlyList<Project>> GetAllNotDeletedAsync(CancellationToken ct = default);
 

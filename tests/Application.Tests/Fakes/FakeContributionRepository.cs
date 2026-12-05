@@ -34,6 +34,13 @@ public class FakeContributionRepository : IContributionRepository
         return Task.FromResult(_contributions.FirstOrDefault(c => c.Slug == slug));
     }
 
+    public Task<bool> ExistsBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        // Como el indice unico de la base, el slug de una contribution soft-deleted
+        // sigue ocupado: el check tiene que ver las filas borradas.
+        return Task.FromResult(_contributions.Any(c => c.Slug == slug));
+    }
+
     public Task<IReadOnlyList<Contribution>> GetAllNotDeletedAsync(CancellationToken ct = default)
         => Task.FromResult((IReadOnlyList<Contribution>)_contributions.Where(c => c.DeletedAt is null).ToList());
 

@@ -17,9 +17,18 @@ public class CreateProjectCommandHandler : IRequestHandler<CreateProjectCommand,
     }
 
     public async Task<Result<Guid>> Handle(
-        CreateProjectCommand command, 
+        CreateProjectCommand command,
         CancellationToken ct = default)
     {
+        // El slug es la clave del dominio y el indice unico de la base lo
+        // cubre. Sin este chequeo, un slug repetido llega al insert y revienta
+        // como un 500 de servidor, cuando es un error del cliente.
+        if (await _repository.ExistsBySlugAsync(command.Slug, ct))
+        {
+            return Result<Guid>.Failure(
+                new Error("Project.SlugAlreadyExists", $"Slug '{command.Slug}' is already in use."));
+        }
+
         var project = new Project(
             command.Title,
             command.Slug,

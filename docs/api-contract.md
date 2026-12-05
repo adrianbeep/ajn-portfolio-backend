@@ -130,6 +130,7 @@ export function parseValidationErrors(detail?: string): Record<string, string> {
 | `404` | `ProjectNotFound` / `ContributionNotFound` | Render 404 view or route back to catalog. |
 | `409` | `Auth.EmailAlreadyExists` | Show email error: "Email is already registered". |
 | `409` | `Auth.BootstrapAlreadyUsed` | The bootstrap token is single-use: it stops working once the first admin exists. |
+| `409` | `Project.SlugAlreadyExists` / `Contribution.SlugAlreadyExists` | The slug is taken: show a field error on the slug input. The slug of a soft-deleted item counts as taken. |
 
 ### 2.6 Pagination
 

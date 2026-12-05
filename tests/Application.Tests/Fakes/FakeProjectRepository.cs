@@ -34,6 +34,13 @@ public class FakeProjectRepository : IProjectRepository
         return Task.FromResult(_projects.FirstOrDefault(p => p.Slug == slug));
     }
 
+    public Task<bool> ExistsBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        // Como el indice unico de la base, el slug de un project soft-deleted
+        // sigue ocupado: el check tiene que ver las filas borradas.
+        return Task.FromResult(_projects.Any(p => p.Slug == slug));
+    }
+
     public Task<IReadOnlyList<Project>> GetAllNotDeletedAsync(CancellationToken ct = default)
         => Task.FromResult((IReadOnlyList<Project>)_projects.Where(p => p.DeletedAt is null).ToList());
 
