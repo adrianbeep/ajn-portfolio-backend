@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using System.Security.Claims;
 
 namespace Api.Endpoints;
 
@@ -71,5 +72,41 @@ public static class AuthEndpoint
             context.ClearAuthCookie();
             return Results.Ok(new { message = "Logged out successfully" });
         });
+
+        // Endpoint de la sesion activa
+        group.MapGet("/me", (HttpContext context) =>
+        {
+            var user = context.User;
+
+            var email = Claim(user, ClaimTypes.Email, "email");
+            var role = Claim(user, ClaimTypes.Role, "role");
+            var expiresAt = ExpirationOf(user);
+
+            if (email is null || role is null || expiresAt is null)
+            {
+                return Results.Problem(
+                    title: "Auth.Unauthenticated",
+                    statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            return Results.Ok(new SessionInfo(email, role, expiresAt.Value.UtcDateTime));
+        })
+        .RequireAuthorization();
+    }
+
+    // El claim se busca por el tipo mapeado y por el nombre crudo del JWT: el
+    // mapeo depende de como el handler transforme los claims y los dos nombres
+    // son el mismo dato.
+    private static string? Claim(ClaimsPrincipal user, string mappedType, string rawType)
+        => user.FindFirst(mappedType)?.Value ?? user.FindFirst(rawType)?.Value;
+
+    // El "exp" del JWT es un timestamp unix en segundos.
+    private static DateTimeOffset? ExpirationOf(ClaimsPrincipal user)
+    {
+        var raw = Claim(user, ClaimTypes.Expiration, "exp");
+
+        return long.TryParse(raw, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
     }
 }
