@@ -73,10 +73,10 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PostProject_WithMoreThanFourTechnologies_Returns400()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var payload = NewProjectPayload(NewSlug(), new[] { "Astro", "TypeScript", "Vercel", "EF Core", "SQLite" });
 
-        var response = await PostAdminProjectAsync(payload, token);
+        var response = await PostAdminProjectAsync(payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.StatusCode.Should().NotBe(HttpStatusCode.InternalServerError);
@@ -93,10 +93,10 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PostProject_WithDuplicateTechnologies_Returns400()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var payload = NewProjectPayload(NewSlug(), new[] { "React", "react" });
 
-        var response = await PostAdminProjectAsync(payload, token);
+        var response = await PostAdminProjectAsync(payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
@@ -107,10 +107,10 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PostProject_WithEmptyTechnology_Returns400()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var payload = NewProjectPayload(NewSlug(), new[] { "  " });
 
-        var response = await PostAdminProjectAsync(payload, token);
+        var response = await PostAdminProjectAsync(payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
@@ -121,10 +121,10 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PostProject_WithTechnologyLongerThanThirtyCharacters_Returns400()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var payload = NewProjectPayload(NewSlug(), new[] { new string('a', 31) });
 
-        var response = await PostAdminProjectAsync(payload, token);
+        var response = await PostAdminProjectAsync(payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
@@ -135,11 +135,11 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PostProject_WithEmptyTechnologiesArray_Returns201AndStoresAnEmptyList()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var slug = NewSlug();
         var payload = NewProjectPayload(slug, Array.Empty<string>());
 
-        var response = await PostAdminProjectAsync(payload, token);
+        var response = await PostAdminProjectAsync(payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -155,11 +155,11 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PostProject_WithTwoTechnologies_Returns201AndKeepsTheAuthorOrder()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var slug = NewSlug();
         var payload = NewProjectPayload(slug, new[] { "TypeScript", "Astro" });
 
-        var response = await PostAdminProjectAsync(payload, token);
+        var response = await PostAdminProjectAsync(payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -175,15 +175,15 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PutProject_WithNewTechnologies_ReplacesTheStoredList()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var slug = NewSlug();
 
-        var created = await PostAdminProjectAsync(NewProjectPayload(slug, new[] { "Astro", "Vercel" }), token);
+        var created = await PostAdminProjectAsync(NewProjectPayload(slug, new[] { "Astro", "Vercel" }));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var payload = NewProjectPayload(slug, new[] { "Blazor", ".NET" });
 
-        var response = await PutAdminProjectAsync(slug, payload, token);
+        var response = await PutAdminProjectAsync(slug, payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -199,17 +199,17 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task PutProject_WithoutTechnologies_ClearsTheStoredList()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var slug = NewSlug();
 
-        var created = await PostAdminProjectAsync(NewProjectPayload(slug, new[] { "Astro", "Vercel" }), token);
+        var created = await PostAdminProjectAsync(NewProjectPayload(slug, new[] { "Astro", "Vercel" }));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
 
         // El PUT reemplaza la representacion completa: si el campo no viaja,
         // las tecnologias guardadas se vacian.
         var payload = NewProjectPayload(slug, null);
 
-        var response = await PutAdminProjectAsync(slug, payload, token);
+        var response = await PutAdminProjectAsync(slug, payload);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -225,10 +225,10 @@ public class ProjectTechnologiesTests
     [Test]
     public async Task GetProjectBySlug_WithoutTechnologies_SerializesAnEmptyArrayAndNeverNull()
     {
-        var token = await AuthenticateAsync();
+        await AuthenticateAsync();
         var slug = NewSlug();
 
-        var created = await PostAdminProjectAsync(NewProjectPayload(slug, null), token);
+        var created = await PostAdminProjectAsync(NewProjectPayload(slug, null));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var body = await _client.GetStringAsync($"/projects/{slug}");
@@ -237,11 +237,10 @@ public class ProjectTechnologiesTests
         body.Should().NotContain("\"technologies\":null");
     }
 
-    // Registra un admin con el token de bootstrap, inicia sesion y devuelve el
-    // JWT para mandarlo como "Authorization: Bearer ...". El registro ya le
-    // asigna el rol Admin, asi que ese token alcanza para los endpoints
-    // administrativos.
-    private async Task<string> AuthenticateAsync()
+    // Registra un admin con el token de bootstrap e inicia sesion. La cookie
+    // auth_token queda en el contenedor del HttpClient, asi que las peticiones
+    // siguientes se autentican solas, igual que en el browser.
+    private async Task AuthenticateAsync()
     {
         var email = $"admin{Guid.NewGuid()}@test.com";
 
@@ -258,29 +257,22 @@ public class ProjectTechnologiesTests
 
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var loginBody = await loginResponse.Content.ReadAsStringAsync();
-        using var document = JsonDocument.Parse(loginBody);
-
-        return document.RootElement.GetProperty("token").GetString()!;
     }
 
     private async Task<HttpResponseMessage> PostAdminProjectAsync(
-        Dictionary<string, object?> payload,
-        string token)
+        Dictionary<string, object?> payload)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/admin/projects")
         {
             Content = JsonContent.Create(payload)
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         return await _client.SendAsync(request);
     }
 
     private async Task<HttpResponseMessage> PutAdminProjectAsync(
         string slug,
-        Dictionary<string, object?> payload,
-        string token)
+        Dictionary<string, object?> payload)
     {
         // El id viaja en el cuerpo pero el servidor lo ignora: la identidad del
         // proyecto es el slug de la ruta.
@@ -290,7 +282,6 @@ public class ProjectTechnologiesTests
         {
             Content = JsonContent.Create(body)
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         return await _client.SendAsync(request);
     }

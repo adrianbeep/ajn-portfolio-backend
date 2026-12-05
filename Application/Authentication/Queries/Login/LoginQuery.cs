@@ -4,5 +4,5 @@ using MediatR;
 
 namespace Application.Authentication.Queries.Login;
 
-public sealed record LoginQuery(string Email, string Password) : IRequest<Result<AuthResponse>>;
+public sealed record LoginQuery(string Email, string Password) : IRequest<Result<AuthSession>>;
 

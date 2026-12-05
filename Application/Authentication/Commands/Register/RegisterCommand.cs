@@ -4,4 +4,4 @@ using MediatR;
 
 namespace Application.Authentication.Commands.Register;
 
-public sealed record RegisterCommand(string Email, string Password) : IRequest<Result<AuthResponse>>;
+public sealed record RegisterCommand(string Email, string Password) : IRequest<Result<AuthSession>>;
