@@ -48,6 +48,24 @@ The backend uses **HTTP-only cookie authentication** (`auth_token`).
 4. **Logout**: Call `POST /admin/auth/logout` with `credentials: "include"` to clear the server cookie.
 5. **Cross-origin calls require `Cors:AllowedOrigins`**: the session cookie needs `Access-Control-Allow-Credentials`, and that requires explicit origins. The backend registers its CORS policy only when `Cors:AllowedOrigins` lists the frontend origin; with the setting empty the API is same-origin only, and a cross-origin call is rejected by the browser without a readable error. The policy allows the `X-Bootstrap-Token` header (needed by `POST /admin/auth/register`) and exposes `Location` (the `201 Created` of the admin create endpoints).
 6. **`POST /admin/auth/register` is single-use**: the `X-Bootstrap-Token` header provisions the first admin and stops working once one exists. A repeated call answers `409`, either `Auth.EmailAlreadyExists` (same email) or `Auth.BootstrapAlreadyUsed` (a different email, but the admin already exists).
+7. **`GET /admin/auth/me` is the session endpoint**: it answers `200` with `{ email, role, expiresAt }` read from the JWT claims, or `401` with `title: "Auth.Unauthenticated"` when there is no session or it expired. It never returns the token.
+
+#### Session Endpoint
+
+```http
+GET /admin/auth/me
+Cookie: auth_token=<the http-only cookie>
+```
+
+```json
+{
+  "email": "admin@example.com",
+  "role": "Admin",
+  "expiresAt": "2026-11-16T04:39:00Z"
+}
+```
+
+A `401` with `title: "Auth.Unauthenticated"` means there is no session, or it expired: redirect to `/admin/login`. The body never contains the token.
 
 ### 2.3 Slug Immutability (Critical Contract Detail)
 
@@ -106,7 +124,7 @@ export function parseValidationErrors(detail?: string): Record<string, string> {
 | Status | `title` Code | Meaning / Frontend Action |
 |--------|--------------|---------------------------|
 | `400` | `ValidationFailed` | Display field-level errors next to form inputs. |
-| `401` | `Unauthorized` | Redirect to `/admin/login`. |
+| `401` | `Auth.Unauthenticated` | No session, or the session expired. Redirect to `/admin/login`. |
 | `401` | `Auth.InvalidCredentials` | Show toast / alert: "Invalid email or password". |
 | `403` | `Forbidden` | Authenticated user lacks `Admin` role. Show permission error. |
 | `404` | `ProjectNotFound` / `ContributionNotFound` | Render 404 view or route back to catalog. |
@@ -712,6 +730,12 @@ export interface RegisterRequest {
 }
 
 export interface AuthResponse {
+  expiresAt: ISODateTime;
+}
+
+export interface SessionInfo {
+  email: string;
+  role: string;
   expiresAt: ISODateTime;
 }
 
