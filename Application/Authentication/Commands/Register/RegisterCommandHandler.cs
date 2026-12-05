@@ -24,6 +24,25 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Result<Au
         RegisterCommand command,
         CancellationToken ct = default)
     {
+        // Los dos errores de cliente del register, y los dos son 409. El chequeo del
+        // email va primero porque es el mas especifico: es el que el formulario del
+        // admin puede mostrar ("ese email ya esta registrado").
+        if (await _repository.ExistsByEmailAsync(command.Email, ct))
+        {
+            return Result<AuthResponse>.Failure(
+                new Error("Auth.EmailAlreadyExists", $"Email '{command.Email}' is already registered."));
+        }
+
+        // El token de bootstrap es de un solo uso: en cuanto existe el primer admin, el
+        // endpoint queda inutil. No hace falta estado nuevo para enforcearlo: la
+        // consulta al repositorio ES el estado.
+        if (await _repository.ExistsAnyAsync(ct))
+        {
+            return Result<AuthResponse>.Failure(
+                new Error("Auth.BootstrapAlreadyUsed",
+                    "The bootstrap token has already been used to create the first admin."));
+        }
+
         var user = new ApplicationUser { UserName = command.Email, Email = command.Email};
 
         var userResult = await _repository.AddAsync(user, command.Password, ct);

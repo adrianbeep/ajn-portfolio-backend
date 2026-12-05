@@ -2,6 +2,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Api.Tests;
@@ -96,5 +97,46 @@ public class AuthTests
     {
         var response = await _client.PostAsync("/admin/auth/logout", null);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    private async Task<HttpResponseMessage> RegisterAsync(string email)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/admin/auth/register");
+        request.Content = JsonContent.Create(new { Email = email, Password = "Password123!" });
+        request.Headers.Add("X-Bootstrap-Token", "bootstrap-token-123");
+        return await _client.SendAsync(request);
+    }
+
+    private static async Task<string> ReadTitleAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("title").GetString()!;
+    }
+
+    [Test]
+    public async Task Register_WithExistingEmail_Returns409EmailAlreadyExists()
+    {
+        var email = $"dup{Guid.NewGuid()}@test.com";
+
+        (await RegisterAsync(email)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await RegisterAsync(email);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadTitleAsync(response)).Should().Be("Auth.EmailAlreadyExists");
+    }
+
+    [Test]
+    public async Task Register_WhenBootstrapIsAlreadyUsed_Returns409BootstrapAlreadyUsed()
+    {
+        // El token de bootstrap es de un solo uso: con el primer admin creado, un
+        // segundo registro con otro email tambien es un 409.
+        (await RegisterAsync($"first{Guid.NewGuid()}@test.com")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await RegisterAsync($"second{Guid.NewGuid()}@test.com");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadTitleAsync(response)).Should().Be("Auth.BootstrapAlreadyUsed");
     }
 }
