@@ -196,7 +196,7 @@ Patrón de **primer usuario** para apps self-hosted. El endpoint de registro req
 
 Restricción de seguridad del navegador. Cuando tu frontend está en `https://miportfolio.com` y tu backend en `https://api.miportfolio.com`, son **orígenes distintos** (esquema + dominio + puerto). El navegador, por defecto, **bloquea** las llamadas JS de uno al otro a menos que el backend incluya el header `Access-Control-Allow-Origin` con el origen permitido.
 
-En dev: frontend Astro en `http://localhost:4321`, backend en `https://localhost:5001` → orígenes distintos → CORS necesario.
+En dev: frontend Astro en `http://localhost:4321`, backend en `https://localhost:7039` → orígenes distintos → CORS necesario.
 
 En prod: dominios reales, lo mismo.
 
@@ -1406,7 +1406,7 @@ ValidationBehavior  → AuthorizationBehavior → LoggingBehavior → AuditBehav
 
 **Checkpoint:**
 - [ ] `dotnet build` verde.
-- [ ] Con el frontend Astro corriendo en `localhost:4321` y haciendo `fetch('https://localhost:5001/projects')`, la llamada pasa (sin errores de CORS en la consola del browser).
+- [ ] Con el frontend Astro corriendo en `localhost:4321` y haciendo `fetch('https://localhost:7039/projects')`, la llamada pasa (sin errores de CORS en la consola del browser).
 - [ ] Con un origen NO permitido (e.g., `localhost:9999`), el browser bloquea la llamada con error de CORS.
 
 **Cuando te trabes, preguntame sobre:**

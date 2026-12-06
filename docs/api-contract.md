@@ -32,8 +32,13 @@ This matrix connects every frontend view/route directly to its backing endpoints
 
 | Environment | Base URL | Notes |
 |-------------|----------|-------|
-| **Development** | `http://localhost:5000` (or `https://localhost:5001`) | Set in frontend `.env` (`PUBLIC_API_BASE_URL`) |
+| **Development** — `dotnet run` in `Api/` | `http://localhost:5239` | The port comes from `Api/Properties/launchSettings.json`. Put it in the frontend `.env` as `PUBLIC_API_BASE_URL`. |
+| **Development** — `https` profile | `https://localhost:7039` | The `https` profile also keeps `http://localhost:5239` open. |
+| **Development** — Docker Compose | `http://localhost:8080` | `docker compose up` maps `8080:8080` (`docker-compose.yml`). |
 | **Production** | Configured API domain (e.g., Render backend URL) | Configured with HTTPS |
+
+> [!IMPORTANT]
+> **The backend expects the frontend at `http://localhost:4321` in development.** That is the value of `Cors:AllowedOrigins` (`Api/appsettings.Development.json`, and the Docker Compose default). A cross-origin call from any other origin is rejected by the browser: with the origins list empty the API is same-origin only, and the session cookie does not travel.
 
 > [!IMPORTANT]
 > **No API version prefix exists.** Routes are mounted directly at root (e.g. `/projects`, `/admin/*`).
@@ -46,7 +51,7 @@ The backend uses **HTTP-only cookie authentication** (`auth_token`).
 2. **Never attempt to read the JWT token in JavaScript**: The cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` (over HTTPS).
 3. **Session Expiry Handling**: When a session expires or is missing, admin requests return `401 Unauthorized`. The frontend must implement an HTTP response interceptor to redirect the user to `/admin/login`.
 4. **Logout**: Call `POST /admin/auth/logout` with `credentials: "include"` to clear the server cookie.
-5. **Cross-origin calls require `Cors:AllowedOrigins`**: the session cookie needs `Access-Control-Allow-Credentials`, and that requires explicit origins. The backend registers its CORS policy only when `Cors:AllowedOrigins` lists the frontend origin; with the setting empty the API is same-origin only, and a cross-origin call is rejected by the browser without a readable error. The policy allows the `X-Bootstrap-Token` header (needed by `POST /admin/auth/register`) and exposes `Location` (the `201 Created` of the admin create endpoints).
+5. **Cross-origin calls require `Cors:AllowedOrigins`**: the session cookie needs `Access-Control-Allow-Credentials`, and that requires explicit origins. The backend registers its CORS policy only when `Cors:AllowedOrigins` lists the frontend origin; with the setting empty the API is same-origin only, and a cross-origin call is rejected by the browser without a readable error. The policy allows the `X-Bootstrap-Token` header (needed by `POST /admin/auth/register`) and exposes `Location` (the `201 Created` of the admin create endpoints). In development that origin is `http://localhost:4321` (see §2.1).
 6. **`POST /admin/auth/register` is single-use**: the `X-Bootstrap-Token` header provisions the first admin and stops working once one exists. A repeated call answers `409`, either `Auth.EmailAlreadyExists` (same email) or `Auth.BootstrapAlreadyUsed` (a different email, but the admin already exists).
 7. **`GET /admin/auth/me` is the session endpoint**: it answers `200` with `{ email, role, expiresAt }` read from the JWT claims, or `401` with `title: "Auth.Unauthenticated"` when there is no session or it expired. It never returns the token.
 
@@ -124,10 +129,13 @@ export function parseValidationErrors(detail?: string): Record<string, string> {
 | Status | `title` Code | Meaning / Frontend Action |
 |--------|--------------|---------------------------|
 | `400` | `ValidationFailed` | Display field-level errors next to form inputs. |
+| `400` | `IdentityError` | ASP.NET Core Identity rejected the password of the admin being registered (it needs at least 8 characters **and** at least one digit). Show a password error next to the field. |
 | `401` | `Auth.Unauthenticated` | No session, or the session expired. Redirect to `/admin/login`. |
 | `401` | `Auth.InvalidCredentials` | Show toast / alert: "Invalid email or password". |
+| `401` | `Unauthorized` | The `X-Bootstrap-Token` header is missing or wrong on `POST /admin/auth/register`. The title is written by the framework, not by the API. |
 | `403` | `Forbidden` | Authenticated user lacks `Admin` role. Show permission error. |
 | `404` | `ProjectNotFound` / `ContributionNotFound` | Render 404 view or route back to catalog. |
+| `404` | `Not Found` | The route does not exist (the title is written by the framework). |
 | `409` | `Auth.EmailAlreadyExists` | Show email error: "Email is already registered". |
 | `409` | `Auth.BootstrapAlreadyUsed` | The bootstrap token is single-use: it stops working once the first admin exists. |
 | `409` | `Project.SlugAlreadyExists` / `Contribution.SlugAlreadyExists` | The slug is taken: show a field error on the slug input. The slug of a soft-deleted item counts as taken. |
@@ -759,7 +767,7 @@ Here is a ready-to-use fetch wrapper configured with `credentials: "include"`, a
 // src/api/client.ts
 import type { ProblemDetails } from "../types/api";
 
-const API_BASE_URL = import.meta.env.PUBLIC_API_BASE_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env.PUBLIC_API_BASE_URL || "http://localhost:5239";
 
 export class ApiError extends Error {
   constructor(public problem: ProblemDetails) {

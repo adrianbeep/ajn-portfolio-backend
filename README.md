@@ -233,7 +233,7 @@ The JWT contains: `sub` (user ID), `email`, `role` (Admin), `jti` (unique token 
 | `Jwt:Audience` | JWT audience claim | Required |
 | `Jwt:ExpirationMinutes` | Token lifetime | 600 (10 hours) |
 | `Bootstrap:Token` | Token for initial admin registration | Required |
-| `Cors:AllowedOrigins` | Comma-separated allowed origins | Empty (allows any) |
+| `Cors:AllowedOrigins` | Comma-separated allowed origins (the frontend origin, e.g. `http://localhost:4321`) | Empty (same-origin only) |
 
 ## Database
 
